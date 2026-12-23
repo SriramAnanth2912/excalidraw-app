@@ -412,16 +412,16 @@ export default function Dashboard() {
         <div className="sidebar-spacer" />
         <div className="sidebar-local-card">
           <div className="local-card-icon"><Icon name="sparkle" size={17} /></div>
-          <div><strong>Your space, your ideas.</strong><p>Saved on this computer.<br />No account, no cloud.</p></div>
+          <div><strong>Your space, your ideas.</strong><p>Saved online.<br />Visible to you and people you share with.</p></div>
           <span className="local-status-dot" aria-label="Local workspace is ready" />
         </div>
-        <div className="sidebar-version"><span className="sidebar-version-dot" />Local workspace <span>·</span> ready</div>
+        <div className="sidebar-version"><span className="sidebar-version-dot" />Team workspace <span>·</span> ready</div>
       </aside>
 
       <main className="library-main">
         <header className="library-topbar">
           <div className="breadcrumb"><span>Workspace</span><span className="breadcrumb-slash">/</span><strong>My canvases</strong></div>
-          <div className="topbar-actions"><span className="local-chip"><span />LOCAL &amp; PRIVATE</span><button className="topbar-new-button" type="button" onClick={() => void createCanvas()} disabled={creating}><Icon name="plus" size={17} />New canvas</button></div>
+          <div className="topbar-actions"><span className="local-chip"><span />TEAM WORKSPACE</span><button className="topbar-new-button" type="button" onClick={() => void createCanvas()} disabled={creating}><Icon name="plus" size={17} />New canvas</button></div>
         </header>
 
         <section className="library-content">

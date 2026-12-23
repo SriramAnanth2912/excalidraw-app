@@ -2,6 +2,7 @@ import { randomUUID } from "node:crypto";
 import { desc } from "drizzle-orm";
 import { db } from "@/db";
 import { canvases } from "@/db/schema";
+import { accessibleTo, getUser, unauthorized } from "@/lib/access";
 import {
   buildCanvasPreview,
   countCanvasElements,
@@ -12,8 +13,10 @@ import {
 
 export const dynamic = "force-dynamic";
 
-export async function GET() {
+export async function GET(request: Request) {
   try {
+    const user = await getUser(request);
+    if (!user) return unauthorized();
     const records = await db
       .select({
         id: canvases.id,
@@ -25,6 +28,7 @@ export async function GET() {
         updatedAt: canvases.updatedAt,
       })
       .from(canvases)
+      .where(accessibleTo(user))
       .orderBy(desc(canvases.updatedAt));
 
     return Response.json({ canvases: records });
@@ -36,6 +40,8 @@ export async function GET() {
 
 export async function POST(request: Request) {
   try {
+    const user = await getUser(request);
+    if (!user) return unauthorized();
     const body: unknown = await request.json();
     if (!isRecord(body)) {
       return Response.json({ error: "A canvas payload is required." }, { status: 400 });
@@ -52,6 +58,7 @@ export async function POST(request: Request) {
       .insert(canvases)
       .values({
         id,
+        ownerId: user.id,
         title,
         scene,
         preview: buildCanvasPreview(scene),

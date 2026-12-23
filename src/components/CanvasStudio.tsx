@@ -13,6 +13,7 @@ import type {
 } from "@excalidraw/excalidraw/types";
 import type { OrderedExcalidrawElement } from "@excalidraw/excalidraw/element/types";
 import { Icon } from "@/components/Icons";
+import ShareButton from "@/components/ShareButton";
 import { isRecord, type CanvasScene } from "@/lib/canvases";
 
 const Excalidraw = dynamic(
@@ -65,6 +66,10 @@ export default function CanvasStudio({ canvasId }: { canvasId: string }) {
   const editorLoadedRef = useRef(false);
   const titleInputRef = useRef<HTMLInputElement>(null);
 
+  const versionRef = useRef(0);
+  const contentRef = useRef("");
+  const [isOwner, setIsOwner] = useState(false);
+
   const persistScene = useCallback((scene: CanvasScene, version: number) => {
     setSaveState("saving");
     saveQueueRef.current = saveQueueRef.current
@@ -72,15 +77,17 @@ export default function CanvasStudio({ canvasId }: { canvasId: string }) {
         const response = await fetch(`/api/canvases/${canvasId}`, {
           method: "PATCH",
           headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ scene }),
+          body: JSON.stringify({ scene, version: versionRef.current }),
         });
         const data: unknown = await response.json();
         if (!response.ok) throw new Error(apiError(data, "Your drawing could not be saved."));
+        versionRef.current = (data as { canvas: { version: number } }).canvas.version;
         if (version === changeVersionRef.current) setSaveState("saved");
       })
       .catch((error: unknown) => {
         console.error("Canvas autosave failed", error);
         setSaveState("error");
+        setToolbarError(error instanceof Error ? error.message : "Your drawing could not be saved.");
       });
   }, [canvasId]);
 
@@ -117,6 +124,10 @@ export default function CanvasStudio({ canvasId }: { canvasId: string }) {
         setNameDraft(canvas.title || "Untitled canvas");
         setIsStarred(canvas.isStarred === true);
         setInitialData(dataForEditor);
+        const loaded = canvas as unknown as { version: number; isOwner: boolean };
+        versionRef.current = loaded.version;
+        contentRef.current = "";
+        setIsOwner(loaded.isOwner);
         latestSceneRef.current = scene;
         editorLoadedRef.current = true;
         setSaveState("saved");
@@ -161,6 +172,11 @@ export default function CanvasStudio({ canvasId }: { canvasId: string }) {
       const serialized = serializeAsJSON(elements, appState, files, "local");
       const scene = JSON.parse(serialized) as CanvasScene;
       latestSceneRef.current = scene;
+      const content = JSON.stringify([scene.elements, scene.files, scene.appState?.viewBackgroundColor]);
+      const first = contentRef.current === "";
+      if (content === contentRef.current) return;
+      contentRef.current = content;
+      if (first) return;
       const version = ++changeVersionRef.current;
       setSaveState("saving");
       if (timerRef.current !== null) clearTimeout(timerRef.current);
@@ -293,11 +309,12 @@ export default function CanvasStudio({ canvasId }: { canvasId: string }) {
           <button className={`editor-star-button${isStarred ? " is-starred" : ""}`} type="button" onClick={() => void toggleStar()} aria-label={isStarred ? "Unstar canvas" : "Star canvas"} title={isStarred ? "Unstar canvas" : "Star canvas"}><Icon name="star" size={17} filled={isStarred} /></button>
           <span className={`save-indicator save-indicator-${saveState}`} aria-live="polite">
             {saveState === "saving" ? <span className="save-spinner" /> : <Icon name={saveState === "saved" ? "check" : "close"} size={14} />}
-            {saveState === "saving" ? "Saving" : saveState === "error" ? "Save issue" : "Saved locally"}
+            {saveState === "saving" ? "Saving" : saveState === "error" ? "Save issue" : "Saved"}
           </span>
         </div>
         <div className="editor-topbar-right">
           {canvasesCount !== null && <span className="editor-canvas-count"><Icon name="grid" size={15} />{canvasesCount} {canvasesCount === 1 ? "canvas" : "canvases"}</span>}
+          {isOwner && <ShareButton canvasId={canvasId} />}
           <button className="editor-toolbar-button editor-import-button" type="button" onClick={() => importRef.current?.click()}><Icon name="import" size={16} /><span>Import</span></button>
           <button className="editor-toolbar-button editor-export-button" type="button" onClick={exportCanvas}><Icon name="download" size={16} /><span>Export</span></button>
         </div>
